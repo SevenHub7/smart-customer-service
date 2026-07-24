@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>智能客服 Agent</title>
+  <link rel="stylesheet" href="/css/style.css" />
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+</head>
+<body>
+
+  <!-- ═══════ Customer Chat View ═══════ -->
+  <div id="chat-view" class="view">
+    <div class="chat-container">
+      <header class="chat-header">
+        <div class="chat-header-info">
+          <div class="avatar bot-avatar">🤖</div>
+          <div>
+            <h1>智能客服 Agent</h1>
+            <span class="status-dot online"></span>
+            <span class="status-text">在线</span>
+          </div>
+        </div>
+        <button id="admin-link" class="btn-icon" title="管理后台">⚙️</button>
+      </header>
+
+      <div id="chat-messages" class="chat-messages">
+        <div class="message assistant">
+          <div class="avatar bot-avatar">🤖</div>
+          <div class="bubble">
+            <p>您好！欢迎来到智能客服中心 👋</p>
+            <p>我是您的AI客服助手，可以帮您处理：</p>
+            <ul>
+              <li>📦 退货退款</li>
+              <li>🚚 查询订单</li>
+              <li>🔧 技术支持</li>
+              <li>💳 支付咨询</li>
+            </ul>
+            <p>请问有什么可以帮您的？</p>
+          </div>
+        </div>
+      </div>
+
+      <div id="quick-replies" class="quick-replies"></div>
+
+      <form id="chat-form" class="chat-input">
+        <input id="chat-input" type="text" placeholder="请输入您的问题..." autocomplete="off" />
+        <button type="submit" class="btn-send">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
+        </button>
+      </form>
+
+      <!-- Satisfaction rating (shown after transfer/close) -->
+      <div id="rating-panel" class="rating-panel hidden">
+        <p>请为本次服务打分：</p>
+        <div class="stars">
+          <span data-rating="1">⭐</span>
+          <span data-rating="2">⭐</span>
+          <span data-rating="3">⭐</span>
+          <span data-rating="4">⭐</span>
+          <span data-rating="5">⭐</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ═══════ Admin Dashboard View ═══════ -->
+  <div id="admin-view" class="view hidden">
+    <aside class="admin-sidebar">
+      <div class="sidebar-header">
+        <h2>📊 管理后台</h2>
+      </div>
+      <nav class="sidebar-nav">
+        <a href="#" class="nav-item active" data-tab="dashboard">📈 数据概览</a>
+        <a href="#" class="nav-item" data-tab="conversations">💬 对话记录</a>
+        <a href="#" class="nav-item" data-tab="knowledge">📚 知识库管理</a>
+      </nav>
+      <div class="sidebar-footer">
+        <a href="#" id="back-to-chat" class="nav-item">💬 返回客服</a>
+      </div>
+    </aside>
+
+    <main class="admin-main">
+      <!-- Real-time refresh toolbar -->
+      <div class="refresh-toolbar" id="refresh-toolbar">
+        <div class="refresh-left">
+          <div class="refresh-toggle-wrap">
+            <label class="toggle-switch">
+              <input type="checkbox" id="auto-refresh-toggle" checked />
+              <span class="toggle-slider"></span>
+            </label>
+            <span class="toggle-label">自动刷新</span>
+          </div>
+          <select id="refresh-interval" class="refresh-select">
+            <option value="5">5 秒</option>
+            <option value="10" selected>10 秒</option>
+            <option value="30">30 秒</option>
+            <option value="60">60 秒</option>
+          </select>
+          <button id="manual-refresh-btn" class="refresh-btn" title="手动刷新">
+            <svg class="sync-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg>
+          </button>
+        </div>
+        <div class="refresh-right">
+          <span class="refresh-status" id="refresh-status">
+            <span class="status-indicator live"></span>
+            <span class="status-text">实时连接</span>
+          </span>
+          <span class="refresh-time" id="refresh-time">刚刚更新</span>
+        </div>
+      </div>
+
+      <!-- Dashboard tab -->
+      <section id="tab-dashboard" class="tab-content active">
+        <h2>数据概览</h2>
+        <div class="stats-grid" id="stats-cards"></div>
+        <div class="charts-row">
+          <div class="chart-card">
+            <h3>近7天对话趋势</h3>
+            <canvas id="chart-daily"></canvas>
+          </div>
+          <div class="chart-card">
+            <h3>意图分布</h3>
+            <canvas id="chart-intents"></canvas>
+          </div>
+        </div>
+        <div class="charts-row">
+          <div class="chart-card">
+            <h3>满意度分布</h3>
+            <canvas id="chart-satisfaction"></canvas>
+          </div>
+          <div class="chart-card">
+            <h3>关键指标</h3>
+            <div id="kpi-list" class="kpi-list"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Conversations tab -->
+      <section id="tab-conversations" class="tab-content">
+        <h2>对话记录</h2>
+        <div class="filter-bar">
+          <select id="filter-status">
+            <option value="all">全部状态</option>
+            <option value="active">进行中</option>
+            <option value="transferred">已转人工</option>
+            <option value="closed">已关闭</option>
+          </select>
+        </div>
+        <div id="conv-list" class="conv-list"></div>
+        <div id="conv-detail" class="conv-detail hidden">
+          <button id="conv-back" class="btn-back">← 返回列表</button>
+          <div id="conv-messages"></div>
+        </div>
+      </section>
+
+      <!-- Knowledge base tab -->
+      <section id="tab-knowledge" class="tab-content">
+        <h2>知识库管理</h2>
+        <button id="add-faq-btn" class="btn-primary">+ 添加 FAQ</button>
+        <div id="faq-list" class="faq-list"></div>
+
+        <!-- FAQ edit modal -->
+        <div id="faq-modal" class="modal hidden">
+          <div class="modal-content">
+            <h3 id="faq-modal-title">添加 FAQ</h3>
+            <form id="faq-form">
+              <input type="hidden" id="faq-id" />
+              <label>问题 <input type="text" id="faq-question" required /></label>
+              <label>答案 <textarea id="faq-answer" rows="4" required></textarea></label>
+              <label>关键词（逗号分隔）<input type="text" id="faq-keywords" /></label>
+              <label>分类
+                <select id="faq-category">
+                  <option value="general">通用</option>
+                  <option value="refund">退款/退货</option>
+                  <option value="order">订单</option>
+                  <option value="tech">技术支持</option>
+                  <option value="payment">支付</option>
+                </select>
+              </label>
+              <div class="modal-actions">
+                <button type="button" id="faq-cancel" class="btn-secondary">取消</button>
+                <button type="submit" class="btn-primary">保存</button>
+              </div>
+            </form>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script src="/js/app.js"></script>
+</body>
+</html>
